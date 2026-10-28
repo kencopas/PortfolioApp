@@ -15,11 +15,11 @@ export default function Contact() {
         <div className="flex flex-col gap-4 items-center">
           <SurfaceHeading>Email</SurfaceHeading>
           <a
-            href="mailto:ken@velvetpawbakery.com"
+            href="mailto:kenny@copas.net"
             target="_blank"
             className="text-text-primary hover:underline"
           >
-            ken@velvetpawbakery.com
+            kenny@copas.net
           </a>
         </div>
 
