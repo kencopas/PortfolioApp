@@ -16,6 +16,8 @@ services:
   backend:
     image: ${BACKEND_IMAGE}:${TAG}
     container_name: backend-prod
+    depends_on:
+      migrate: {condition: service_completed_successfully}
     env_file:
       - ../env/.env.prod
     expose:
@@ -78,7 +80,7 @@ services:
     networks:
       - app_net_prod
     depends_on:
-      - postgres
+      postgres: {condition: service_healthy}
 
 volumes:
   postgres_data_prod:

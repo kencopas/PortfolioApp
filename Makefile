@@ -62,7 +62,12 @@ backend-exec:
 # Build + Push
 # ========================================
 
+.PHONY: build-push deploy-prod deploy-bakery-prod
 build-push:
+	docker buildx build --platform $(SERVER_OS) --target operations \
+		-t $(BAKERY_IMAGE):$(TAG)-ops --push $(BAKERY_PATH)
+	docker buildx build --platform $(SERVER_OS) --target migrations \
+		-t $(BAKERY_IMAGE):$(TAG)-migrations --push $(BAKERY_PATH)
 	docker buildx build \
 		--platform $(SERVER_OS) \
 		-t ${BAKERY_IMAGE}:$(TAG) \
@@ -100,21 +105,9 @@ stage_files = files=./infra/compose/docker-compose.stage.yml; if test -f "$$HOME
 deploy-stage:
 	ssh $(REMOTE_HOST) 'set -e; cd $(SERVER_REPO_PATH); git pull --ff-only origin main; $(stage_files); ENV=stage DEPLOY_TAG=$(STAGE_TAG) make deploy COMPOSE_FILE="$$files"'
 
-# Keep production bakery services in the Compose project on full-stack deploys.
-prod_files = files=./infra/compose/docker-compose.prod.yml; if test -f "$$HOME/velvet-paw-prod/prod.yml"; then files="$$files -f $$HOME/velvet-paw-prod/prod.yml --env-file $$HOME/velvet-paw-prod/.env"; fi
-
-deploy-prod:
-	ssh $(REMOTE_HOST) 'set -e; cd $(SERVER_REPO_PATH); git pull --ff-only origin main; $(prod_files); ENV=prod DEPLOY_TAG=$(TAG) make deploy COMPOSE_FILE="$$files"'
-
-# Promote a prebuilt release without replacing the portfolio or telemetry.
-.PHONY: deploy-bakery-prod
-deploy-bakery-prod:
-	ssh $(REMOTE_HOST) 'set -e; cd $(SERVER_REPO_PATH); test -f "$$HOME/velvet-paw-prod/prod.yml"; $(prod_files); \
-		export TAG=$$(git rev-parse --short HEAD); \
-		docker compose --env-file infra/env/.env.prod -f $$files config --quiet; \
-		docker exec nginx-prod nginx -t; \
-		docker compose --env-file infra/env/.env.prod -f $$files up -d --wait bakery kitchen worker backup; \
-		docker exec nginx-prod nginx -s reload'
+# Production uses the versioned overlay and the server's private environment.
+deploy-prod deploy-bakery-prod:
+	ssh $(REMOTE_HOST) 'set -e; cd $(SERVER_REPO_PATH); git pull --ff-only origin main; sh infra/compose/deploy-prod.sh $(TAG) $@'
 
 deploy-env-vars:
 	@echo "Removing previous backup and creating new infra/env-backup on server..."

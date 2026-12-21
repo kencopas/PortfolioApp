@@ -1,3 +1,6 @@
+FROM postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 AS migrations
+COPY db/migrate.sh db/[0-9]*.sql /migrations/
+
 FROM node:22-bookworm-slim AS dependencies
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1

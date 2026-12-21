@@ -53,20 +53,14 @@ Each service is self-contained and containerized. Services should rarely expose 
 
 ### Deployment
 
-GitHub Actions is awesome, but nothing is free, secure AND convenient. In my setup, my server is only exposed to inbound SSH traffic from TailScale, a mesh vpn. GitHub runners would be unable to connect and self-hosted runners charge by the minute as of March 2026. So I used a Makefile with the following workflow:
+From the same checkout of the pushed main commit, publish the images to GHCR and then deploy over Tailscale.
 
-```
-Developer -> git push origin main && make deploy-prod
-
-Makefile -> Build images and push to GHCR
-Makefile -> SSH from local machine into server (TailScale)
-
-(On Server via SSH)
-Makefile -> git pull origin main && Pull images from GHCR
-Makefile -> docker compose up
+```sh
+make build-push
+make deploy-prod
 ```
 
-Once the changes are in main, you just run make deploy-prod and the rest happens for you. Your images are built and pushed to GHCR, the makefile connects to the server, pulls the repo and images, and redeploys.
+The production target fast-forwards the server checkout, pulls the release, backs up the bakery database and applies the matching migrations. See the [production runbook](docs/home-server.md#production-releases) for prerequisites and rollback.
 
 ### Testing
 

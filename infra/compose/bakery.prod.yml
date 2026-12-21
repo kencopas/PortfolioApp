@@ -25,7 +25,7 @@ services:
       timeout: 4s
       retries: 20
   bakery-migrate:
-    image: postgres@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    image: ${BAKERY_IMAGE:-ghcr.io/kencopas/portfolio-bakery}:${TAG:?}-migrations
     networks: [bakery_private]
     depends_on:
       bakery-db: {condition: service_healthy}
@@ -34,13 +34,10 @@ services:
       PGDATABASE: bakery
       PGUSER: bakery_owner
       PGPASSWORD: ${BAKERY_DB_PASSWORD:?}
-    volumes:
-      - ${HOME}/velvet-paw-prod/releases/${RELEASE:?}/db:/migrations:ro
     command: ["sh", "/migrations/migrate.sh"]
   bakery:
     <<: *service
-    pull_policy: never
-    image: velvet-prod-web:${RELEASE:?}
+    image: ${BAKERY_IMAGE:-ghcr.io/kencopas/portfolio-bakery}:${TAG:?}
     depends_on:
       bakery-migrate: {condition: service_completed_successfully}
       bakery-db: {condition: service_healthy}
@@ -62,9 +59,8 @@ services:
       timeout: 10s
   kitchen:
     <<: *service
-    pull_policy: never
     networks: [bakery_private]
-    image: velvet-prod-ops:${RELEASE:?}
+    image: ${BAKERY_IMAGE:-ghcr.io/kencopas/portfolio-bakery}:${TAG:?}-ops
     depends_on:
       bakery-migrate: {condition: service_completed_successfully}
       bakery-db: {condition: service_healthy}
@@ -84,9 +80,8 @@ services:
       timeout: 10s
   worker:
     <<: *service
-    pull_policy: never
     networks: [bakery_private]
-    image: velvet-prod-ops:${RELEASE:?}
+    image: ${BAKERY_IMAGE:-ghcr.io/kencopas/portfolio-bakery}:${TAG:?}-ops
     depends_on:
       bakery-migrate: {condition: service_completed_successfully}
       bakery-db: {condition: service_healthy}
