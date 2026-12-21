@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { current, enabled } from "../profiles.mjs";
 import Arrival from "./Arrival";
 import Collection from "../Collection";
 import Script from "next/script";
@@ -24,6 +26,7 @@ async function verifiedOrder(id) {
 export default async function Confirmation({ searchParams }) {
   const { order: id } = await searchParams;
   const purchase = await verifiedOrder(id).catch(() => null);
+  const user = enabled ? await current(await cookies()) : null;
   const status = purchase?.status;
   const paid = isPaid(status);
   const pending = status === "pending";
@@ -155,6 +158,13 @@ export default async function Confirmation({ searchParams }) {
               <strong>{usd(purchase.total_cents)}</strong>
             </div>
           </section>
+          {enabled && !user && (submitted || paid) && (
+            <p>
+              <a className="button" href="/profile">
+                Save orders across devices · Create a profile
+              </a>
+            </p>
+          )}
           <ReceiptEffects
             id={id}
             status={status}

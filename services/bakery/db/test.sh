@@ -30,4 +30,5 @@ db psql -X -v ON_ERROR_STOP=1 -f /migrations/staff-bake-test.sql
 db psql -X -v ON_ERROR_STOP=1 -f /migrations/review-test.sql
 db psql -X -v ON_ERROR_STOP=1 -f /migrations/pickup-test.sql
 db psql -X -v ON_ERROR_STOP=1 -f /migrations/multiple-batches-test.sql
+db psql -X -v ON_ERROR_STOP=1 -f /migrations/profile-test.sql
 echo 'Bakery database tests passed'

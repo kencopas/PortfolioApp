@@ -45,6 +45,11 @@ services:
     networks: [bakery_private]
     environment:
       BAKERY_ORIGIN: ${BAKERY_ORIGIN:?}
+      BAKERY_PROFILES: ${BAKERY_PROFILES:-no}
+      PROFILE_SECRET: ${PROFILE_SECRET:-}
+      TWILIO_VERIFY_SID: ${TWILIO_VERIFY_SID:-}
+      TWILIO_SID: ${TWILIO_SID:-}
+      TWILIO_CLIENT_SECRET: ${TWILIO_CLIENT_SECRET:-}
       DB_storefront: ${DB_storefront:?}
       DB_payments: ${DB_payments:?}
       BAKERY_STRIPE_MODE: live

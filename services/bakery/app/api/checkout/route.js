@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { current, enabled } from "../../profiles.mjs";
 import { validCardToken } from "../../cardOffer.mjs";
 import { checkoutParams } from "../../checkout.mjs";
 import {
@@ -89,19 +91,47 @@ export async function POST(req) {
   )
     return fail("Check your email and total.");
   const card = validCardToken(body.discount_token);
-  if (body.discount_token != null && (!card || !Number.isSafeInteger(body.subtotal)))
+  if (
+    body.discount_token != null &&
+    (!card || !Number.isSafeInteger(body.subtotal))
+  )
     return fail("Please scan the business card again to apply the discount.");
+  const user = enabled ? await current(await cookies()) : null;
+  if (enabled && card && user?.welcome !== "eligible")
+    return fail(
+      "Verify your phone and check first-order eligibility before using this offer.",
+      409,
+    );
   let purchase;
   try {
     purchase = (
       await shop.query(
-        card
-          ? "select bakery.request_card_order($1,$2,$3,$4,$5) id"
-          : "select bakery.request_order($1,$2,$3,$4) id",
-        card ? [slot, basket, email, body.subtotal, total] : [slot, basket, email, total],
+        enabled
+          ? "select bakery.profile_order($1,$2,$3,$4,$5,$6,$7) id"
+          : card
+            ? "select bakery.request_card_order($1,$2,$3,$4,$5) id"
+            : "select bakery.request_order($1,$2,$3,$4) id",
+        enabled
+          ? [
+              user?.id || null,
+              slot,
+              basket,
+              email,
+              card ? body.subtotal : total,
+              total,
+              card,
+            ]
+          : card
+            ? [slot, basket, email, body.subtotal, total]
+            : [slot, basket, email, total],
       )
     ).rows[0].id;
   } catch (error) {
+    if (error.message === "welcome unavailable")
+      return fail(
+        "This discount is reserved or already used. Refresh to review your basket.",
+        409,
+      );
     if (error.message === "batch limit")
       return fail("Please coordinate orders over 6 batches with Taylor.", 409);
     if (error.message === "whole batches only")
@@ -150,7 +180,10 @@ export async function POST(req) {
   if (session.amount_total !== saved.total_cents) {
     await stripe.checkout.sessions.expire(session.id);
     await resolve(purchase, "cancelled");
-    return fail("Stripe returned a different total. No payment was taken.", 502);
+    return fail(
+      "Stripe returned a different total. No payment was taken.",
+      502,
+    );
   }
   await attach(purchase, session.id);
   return Response.json({ url: session.url, id: purchase });

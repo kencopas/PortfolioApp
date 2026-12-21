@@ -1,0 +1,79 @@
+.profile {
+  width: min(90%, 460px);
+  margin: clamp(32px, 8vh, 96px) auto;
+  font: 16px/1.55 system-ui;
+  overflow-wrap: anywhere;
+}
+.profile h1,
+.profile h2 {
+  font: normal 42px/1.1 Georgia;
+  margin: 16px 0;
+}
+.profile h2 {
+  font-size: 26px;
+  margin-top: 30px;
+}
+.profile form {
+  display: grid;
+  gap: 15px;
+  padding: 22px;
+  background: #fffdf8;
+  border-radius: 22px;
+  margin: 18px 0;
+}
+.profile input {
+  display: block;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font: inherit;
+  padding: 12px;
+  margin-top: 6px;
+}
+.profile button,
+.profile a,
+.profile summary {
+  cursor: pointer;
+  color: var(--rose);
+  font: inherit;
+  text-decoration: underline;
+}
+.profile button {
+  border: 0;
+  background: none;
+  padding: 10px 0;
+}
+.profile .button,
+.profile .methods button {
+  background: var(--rose);
+  color: white;
+  border-radius: 30px;
+  justify-content: center;
+  text-decoration: none;
+  padding: 12px;
+}
+.profile .methods,
+.profile .contact-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.profile .methods button {
+  flex: 1;
+}
+.profile .methods button[aria-pressed="false"] {
+  background: var(--cream);
+  color: var(--rose);
+}
+.profile small {
+  color: var(--muted);
+}
+.profile hr {
+  border: 0;
+  border-top: 1px solid var(--line);
+  margin: 24px 0;
+}
+.profile [role="alert"] {
+  color: #8c2717;
+}

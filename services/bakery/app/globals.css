@@ -295,3 +295,11 @@ body:has(dialog[open]){overflow:hidden}
  .site-header nav{width:100%;justify-content:center;gap:5px}
  .site-header nav a{font-size:clamp(12px,3.6vw,15px);padding:10px 2.1vw}
 }
+.profile-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font:600 15px system-ui;color:var(--rose);background:#f2e6d9;flex:none}
+.profile-icon:hover{background:var(--rose);color:white}
+.site-header:has(.profile-icon) nav{margin-left:auto}
+@media(max-width:850px){
+ .site-header:has(.profile-icon){display:grid;grid-template-columns:1fr auto;gap:12px}
+ .site-header:has(.profile-icon) nav{grid-column:1/-1;grid-row:2;justify-content:center;margin:0;width:100%;gap:4px}
+ .site-header:has(.profile-icon) nav a{padding:10px min(2vw,14px);font-size:clamp(12px,3.5vw,15px)}
+}

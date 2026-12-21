@@ -2,7 +2,7 @@
 
 The bakery preview can optionally bind the kitchen to a private Wi-Fi address on port 8083 via `KITCHEN_LAN_IP`. For mobile Web Push, set both `KITCHEN_TLS_CERT` and `KITCHEN_TLS_KEY` to use a device-trusted certificate on that listener. The worker must run for review deadlines, payment settlement and push delivery. This is for local testing only. Keep it out of public routing and server deployments. See the [bakery preview instructions](../services/bakery/README.md).
 
-The root Compose bakery service ships the storefront alone. Before enabling sandbox orders on a host, provision the dedicated bakery database, apply migrations through `014_card_discount.sql`, and run the private kitchen and reconciliation worker from the matching source revision. Follow the [sandbox deployment checks](../services/bakery/README.md#deployment-checks-for-sandbox-orders). Never run the fixture loader against deployed data.
+The root Compose bakery service ships the storefront alone. Before enabling sandbox orders on a host, provision the dedicated bakery database, apply migrations through `015_profiles.sql`, and run the private kitchen and reconciliation worker from the matching source revision. Follow the [sandbox deployment checks](../services/bakery/README.md#deployment-checks-for-sandbox-orders). Never run the fixture loader against deployed data.
 
 ## Bakery production on 2026-12-20 UTC
 
@@ -49,7 +49,7 @@ Update the server overlay copy if necessary and change only `RELEASE` in its pri
 
 ### Database preflight for stage and production
 
-Check the storefront, payments and kitchen database connections over the Compose network using their configured roles. A local socket check alone does not test network authentication. Verify a fresh backup before migration. The QR discount requires migration `014_card_discount.sql`. After promotion, check that the business card link shows 10% off and that the basket and Stripe Checkout totals agree.
+Check the storefront, payments and kitchen database connections over the Compose network using their configured roles. A local socket check alone does not test network authentication. Verify a fresh backup before migration. The QR discount requires migration `015_profiles.sql`. After promotion, check that the business card link shows 10% off and that the basket and Stripe Checkout totals agree.
 
 ## Weekly Mac recovery copy
 
@@ -60,3 +60,7 @@ The private snapshots directory holds timestamped .tgz.gcm files. Each contains 
 With Docker running, use `bash infra/mac-backup/verify.sh snapshots/<timestamp>.tgz.gcm` from the repo root. It authenticates and checks the archive, then restores each database in a disposable, network-isolated PostgreSQL 16 container in memory. The test assigns role membership grants to the restore administrator because the original bootstrap administrator has a different name. The source roles file stays intact. First restore drill verified 14 tables per bakery DB and 4 per platform DB. Repeat after schema or host changes.
 
 For controlled recovery, work from an isolated trusted machine, verify first, then use the installed `./archive open < snapshots/<timestamp>.tgz.gcm` from the backup directory piped directly to tar in a private empty directory. Keep ownership, role grants and passwords consistent with the env files. Review the restore script, adjust bootstrap roles for the target cluster, restore into empty databases and validate application logins, order counts, pending payment state and migration versions before switching traffic. Never automatically restore into production. Coordinate any missing Stripe transactions before restarting settlement.
+
+## Customer profiles rollout
+
+The [bakery activation checklist](../services/bakery/README.md#customer-profiles) covers migration 015, Twilio Verify, SendGrid and the five private storefront settings. Use the private bakery env files, never the shared platform env. Stage uses its own server overlay copy. Compare and update it before testing. Keep production disabled until both delivery channels pass. For an outage after activation, preserve the flag and secret so profile checks remain enforced. Guest purchases do not require verification. Roll back only to a compatible image and verify discount behavior after rollback.

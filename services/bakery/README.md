@@ -72,7 +72,7 @@ See the [production runbook](../../docs/home-server.md#bakery-production-on-2026
 
 ## Deployment checks for sandbox orders
 
-- Run `npm ci`, the database migrations through `014_card_discount.sql` on a dedicated PostgreSQL 16 instance and `npm run build`. Keep synthetic preview fixtures out of deployed data.
+- Run `npm ci`, the database migrations through `015_profiles.sql` on a dedicated PostgreSQL 16 instance and `npm run build`. Keep synthetic preview fixtures out of deployed data.
 - Supply the storefront with DB_storefront, DB_payments, BAKERY_ORIGIN (exact HTTPS origin without trailing slash), VAPID_PUBLIC_KEY, STRIPE_TEST_SECRET_KEY and STRIPE_TEST_WEBHOOK_SECRET. Never include live credentials in a test deployment. Only keys beginning with `sk_test_` are accepted. The older STRIPE_SECRET_KEY name works for sandbox values only.
 - From the same source revision, supervise `npm run worker` with DB_payments, STRIPE_TEST_SECRET_KEY and both VAPID keys. Separately supervise `npm run kitchen` with DB_operations, STAFF_CODE and VAPID_PUBLIC_KEY on a private host. Configure trusted HTTPS for mobile access. The root bakery image runs only the storefront. The kitchen and worker commands require the bakery package and installed dependencies on their host.
 - Verify HTTPS push on a real subscribed device, webhook delivery and both arrival actions. Review the pickup address, menu prices, ingredients, allergens and schedule with Taylor before opening ordering. Email previews are local only.
@@ -88,3 +88,23 @@ stripe listen --events checkout.session.completed,checkout.session.expired --for
 Save the listener signing secret as STRIPE_TEST_WEBHOOK_SECRET and restart the preview. Test with card 4242 4242 4242 4242, a future expiry and a three-digit CVC. The order UUID identifies the Checkout Session request and serves as the private order-status link. Treat it as confidential. Checkout expires in about 30 minutes. The worker checks pending Checkout Sessions roughly every 30 seconds and runs review expiry and settlement every five seconds. Keep it running. Ambiguous sessions without a matching Stripe record stay held for manual investigation.
 
 Run `npm test`, `sh db/test.sh` and `npm run build` for automated checks. See [database details](db/README.md). Before remote rollout, separate staging and production credentials, configure private staff access with HTTPS and per-user authorization, add real email delivery and operational monitoring, verify sandbox events end to end and review stock, capacity and pickup details with Taylor.
+
+## Customer profiles
+
+Profiles are opt-in per environment. Keep the flag off until SMS and email verification have passed a staging test. Run migration 015 before enabling the storefront. Configure Twilio Verify with six-digit SMS and email codes and a SendGrid transactional template and authenticated sender. Restrict Twilio geographic permissions to the US, enable provider fraud safeguards, set cost alerts, and use separate credentials on stage. The app accepts +1 numbers and checks provider approval for the exact channel and destination. The provider must enforce expiry and single use. Limits per destination are one send per minute, four per hour and five checks per ten minutes. The store caps sends at 60 per hour and 150 per 24 hours. Adjust after monitoring legitimate demand.
+
+Keep settings in the private bakery env file. Only the storefront receives these values. Use a dedicated Twilio API key with verification permissions. SendGrid credentials belong in the Verify integration. Use a stable random PROFILE_SECRET generated with `openssl rand -hex 32`. Protect it with the database backups. Changing it invalidates sessions and affects comparisons to historic phone fingerprints. Plan a data migration before rotating it.
+
+```dotenv
+BAKERY_PROFILES=no
+PROFILE_SECRET=
+TWILIO_VERIFY_SID=
+TWILIO_SID=
+TWILIO_CLIENT_SECRET=
+```
+
+Set BAKERY_PROFILES=yes to enable. Verify both methods, wrong and expired codes, linking, logout, guest checkout, order visibility on a second browser, and a QR checkout in sandbox. Only use test destinations you control. A signed-in profile can link a new verified contact within ten minutes of authentication. Sessions last 30 days. Different profiles never automatically merge. Guest orders require a private receipt in the current browser plus a matching verified checkout email for import. Checkout still needs email for Stripe. Order notifications use the existing per-order browser controls.
+
+A pending purchase reserves first-order eligibility. Unpaid cancelled and expired orders release it. A paid order remains disqualifying after refund. Checks cover profile, keyed phone fingerprint and matching order email. A new identity with unrelated contact details cannot be reliably matched. Profile deletion retains business records and the keyed anti-abuse fingerprint. With the flag off the previous QR behavior remains available. Avoid using that fallback after launch if promotional limits must remain in force.
+
+Use [the verification email HTML](email/verification.html) in a SendGrid Dynamic Template code editor, subject **Your Velvet Paw Bakery sign-in code**. Publish the active version. Follow the [Verify email integration instructions](https://www.twilio.com/docs/verify/email) for the restricted SendGrid key and association with the Velvet Paw Bakery service. The storefront setting TWILIO_SID is the Standard API key SID (SK prefix), TWILIO_CLIENT_SECRET is its secret and TWILIO_VERIFY_SID identifies the Verify service (VA prefix). Do not use an account SID in place of the key.

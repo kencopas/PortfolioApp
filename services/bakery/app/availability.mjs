@@ -137,3 +137,44 @@ export function basketWindows(items, basket, config, now = Date.now()) {
     return [{ ...window, basket }];
   });
 }
+
+// Prefer the pickup that can fulfill the most original lines, then the earliest.
+export function reorder(items, lines, config) {
+  let best = null;
+  const slots = new Map(
+    items.flatMap((p) => p.windows.map((w) => [w.slot, w.start])),
+  );
+  for (const [slot] of [...slots].sort(
+    (a, b) => Date.parse(a[1]) - Date.parse(b[1]),
+  )) {
+    const basket = {};
+    const skipped = [];
+    for (const { product, portions, fresh, name } of lines) {
+      const p = items.find((item) => item.id === product);
+      const w = p?.windows.find((window) => window.slot === slot);
+      const units = fresh ? portions / p?.planned_yield : portions;
+      const used = usedBatches(items, basket);
+      const match = w && selection(p, w, fresh, units, used);
+      if (
+        !match ||
+        (fresh && units + used > batchLimit) ||
+        !basketWindows(
+          items,
+          { ...basket, [product]: { fresh, portions } },
+          config,
+        ).some((window) => window.slot === slot)
+      ) {
+        skipped.push(name);
+        continue;
+      }
+      basket[product] = { fresh, portions };
+    }
+    if (
+      skipped.length < lines.length &&
+      (!best || skipped.length < best.skipped.length)
+    )
+      best = { slot, basket, skipped };
+    if (!skipped.length) break;
+  }
+  return best;
+}

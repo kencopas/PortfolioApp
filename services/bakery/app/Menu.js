@@ -4,11 +4,19 @@ import { InstallTip, useInstallTip } from "./InstallTip";
 import { rememberOrder } from "./orderHistory.mjs";
 import Collection from "./Collection";
 import { useRouter } from "next/navigation";
-import { cardDiscount, label, pickupLabel, dateKey, usd, stamp } from "./pricing.mjs";
+import {
+  cardDiscount,
+  label,
+  pickupLabel,
+  dateKey,
+  usd,
+  stamp,
+} from "./pricing.mjs";
 import { Calendar, Product, size } from "./Pickup";
 import {
   availableProducts,
   basketWindows,
+  reorder,
   pickupDays,
   dayLabel,
   selection,
@@ -43,7 +51,15 @@ async function post(data) {
   if (!res.ok) throw Error(json.error);
   return json;
 }
-export default function Menu({ cardToken, items, config, mode, initialDay }) {
+export default function Menu({
+  cardToken,
+  welcome,
+  profileEmail,
+  items,
+  config,
+  mode,
+  initialDay,
+}) {
   // Hydrate with the server's Tampa date, then keep open tabs current.
   const [todayKey, setTodayKey] = useState(initialDay);
   useEffect(() => {
@@ -58,22 +74,27 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
   }, []);
   const router = useRouter();
   const discountDialog = useRef(null);
-  const [offer, setOffer] = useState(cardToken);
+  const eligible = welcome === "legacy" || welcome === "eligible";
+  const [scanned, setScanned] = useState(cardToken);
+  const offer = eligible ? scanned : null;
   useEffect(() => {
     const key = "vp-card-offer";
     const saved = sessionStorage.getItem(key);
-    if (cardToken && cardToken !== saved) {
-      sessionStorage.setItem(key, cardToken);
-      discountDialog.current.showModal();
+    const returning =
+      new URLSearchParams(location.search).has("welcome") && saved;
+    if ((cardToken && cardToken !== saved) || returning) {
+      if (cardToken) sessionStorage.setItem(key, cardToken);
+      if (returning) history.replaceState(null, "", "/");
+      discountDialog.current?.showModal();
     }
-    setOffer(cardToken || saved);
+    setScanned(cardToken || saved);
   }, [cardToken]);
   const [cat, category] = useState(""),
     [day, filterDay] = useState(""),
     [calendar, setCalendar] = useState(false),
     [slot, pick] = useState(""),
     [basket, set] = useState({}),
-    [email, contact] = useState(""),
+    [email, contact] = useState(profileEmail),
     [receipt, show] = useState(null),
     [error, warn] = useState(""),
     [busy, wait] = useState(false);
@@ -166,7 +187,14 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
       const result = await post(
         action
           ? { action, id }
-          : { slot: chosen, basket, email, subtotal, total, discount_token: offer },
+          : {
+              slot: chosen,
+              basket,
+              email,
+              subtotal,
+              total,
+              discount_token: offer,
+            },
       );
       if (result.id) {
         rememberOrder(result.id);
@@ -210,6 +238,21 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
     if (saved && Object.keys(saved.basket).length) {
       set(saved.basket);
       pick(saved.slot);
+    }
+    const again = sessionStorage.getItem("vp-reorder");
+    if (again && items) {
+      sessionStorage.removeItem("vp-reorder");
+      const result = reorder(items, JSON.parse(again), config);
+      if (result) {
+        save(
+          result.basket,
+          "Review your pickup and current prices",
+          result.skipped.length
+            ? "Unavailable: " + result.skipped.join(", ")
+            : "",
+          result.slot,
+        );
+      } else warn("No items from that order are available right now.");
     }
     const query = new URLSearchParams(location.search);
     if (query.has("order"))
@@ -274,23 +317,38 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
   const total = subtotal - discount;
   return (
     <section id="menu" className="shop section">
-      {cardToken && (
-        <dialog
-          ref={discountDialog}
-          className="pickup-dialog install-tip"
-          aria-labelledby="discount-title"
-          aria-describedby="discount-details"
-        >
-          <img src="/apple-touch-icon.png" width="64" height="64" alt="" />
-          <h3 id="discount-title">Your 10% discount is applied!</h3>
-          <p id="discount-details">
-            Thanks for scanning our card. You’ll see your savings in your basket.
-          </p>
-          <form method="dialog">
-            <button className="button">Got it</button>
-          </form>
-        </dialog>
-      )}
+      <dialog
+        ref={discountDialog}
+        className="pickup-dialog install-tip"
+        aria-labelledby="discount-title"
+        aria-describedby="discount-details"
+      >
+        <img src="/apple-touch-icon.png" width="64" height="64" alt="" />
+        <h3 id="discount-title">
+          {eligible
+            ? "Your 10% discount is applied!"
+            : welcome === "verify"
+              ? "10% off your first order"
+              : "Welcome offer unavailable"}
+        </h3>
+        <p id="discount-details">
+          {eligible
+            ? "Thanks for scanning our card. You’ll see your savings in your basket."
+            : welcome === "verify"
+              ? "Sign in or create a profile with a verified phone number to claim your discount."
+              : "This offer is for first orders only. A pending order also reserves the discount."}
+        </p>
+        {welcome === "verify" && (
+          <a className="button" href="/profile?claim=1">
+            Claim my 10% off
+          </a>
+        )}
+        <form method="dialog">
+          <button className={welcome === "verify" ? "close" : "button"}>
+            {welcome === "verify" ? "Maybe later" : "Got it"}
+          </button>
+        </form>
+      </dialog>
       {items && <InstallTip tip={tip} />}
       {items && (
         <dialog
@@ -333,6 +391,11 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
         <h2>
           Our <em>menu.</em>
         </h2>
+        {scanned && welcome === "verify" && (
+          <a className="button" href="/profile?claim=1">
+            Verify phone for 10% off your first order
+          </a>
+        )}
         {offer && <p role="status">Business card discount applied · 10% off</p>}
         <p className="test-note">
           {config.mode === "paused"
@@ -491,7 +554,9 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
               </p>
             ))}
             {receipt.card_discount_cents > 0 && (
-              <p>Business card (10% off) · −{usd(receipt.card_discount_cents)}</p>
+              <p>
+                Business card (10% off) · −{usd(receipt.card_discount_cents)}
+              </p>
             )}
             <p>Total · {usd(receipt.total_cents)}</p>
             {receipt.status === "pending" && (
@@ -615,6 +680,20 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
               <div className="total">
                 Business card (10% off) <span>−{usd(discount)}</span>
               </div>
+            )}
+            {discount > 0 && welcome !== "legacy" && (
+              <button
+                type="button"
+                onClick={() => {
+                  sessionStorage.removeItem("vp-card-offer");
+                  setScanned(null);
+                  const url = new URL(location.href);
+                  url.searchParams.delete("discount_token");
+                  history.replaceState(null, "", url);
+                }}
+              >
+                Remove discount
+              </button>
             )}
             <div className="total" aria-live="polite">
               Total <span>{usd(total)}</span>

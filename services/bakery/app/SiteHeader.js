@@ -1,4 +1,13 @@
-export default function SiteHeader({ orders = false }) {
+import { cookies } from "next/headers";
+import { current, enabled } from "./profiles.mjs";
+export default async function SiteHeader({ orders = false }) {
+  const user = enabled ? await current(await cookies()) : null;
+  const initials = user?.name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((word) => word[0])
+    .join("")
+    .toUpperCase();
   return (
     <>
       <a className="skip-link" href="#main">
@@ -23,6 +32,24 @@ export default function SiteHeader({ orders = false }) {
           <a href="/#about">About</a>
           <a href="/#contact">Contact</a>
         </nav>
+        {enabled && (
+          <a className="profile-icon" href="/profile" aria-label="My profile">
+            {initials || (
+              <svg
+                width="22"
+                height="22"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                aria-hidden="true"
+              >
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21a8 8 0 0 1 16 0" />
+              </svg>
+            )}
+          </a>
+        )}
       </header>
     </>
   );

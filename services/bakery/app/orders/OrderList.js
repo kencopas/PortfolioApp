@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { savedOrders, orderStatus } from "../orderHistory.mjs";
-import { confirmationPath } from "../checkout.mjs";
+import { basketKey, confirmationPath } from "../checkout.mjs";
 import { pickupLabel, usd } from "../pricing.mjs";
 
-function Group({ title, orders }) {
+function Group({ title, orders, again }) {
   if (!orders.length) return null;
   return (
     <section>
@@ -37,6 +37,9 @@ function Group({ title, orders }) {
                     : "View order"}
               </a>
             </div>
+            {!active(o) && (
+              <button onClick={() => again(o.lines)}>Order again</button>
+            )}
           </article>
         );
       })}
@@ -45,6 +48,23 @@ function Group({ title, orders }) {
 }
 
 export default function OrderList() {
+  function again(lines) {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(basketKey) || "null");
+      if (
+        saved?.basket &&
+        Object.keys(saved.basket).length &&
+        !confirm(
+          "Replace your current basket with available items from this order?",
+        )
+      )
+        return;
+      sessionStorage.setItem("vp-reorder", JSON.stringify(lines));
+      location.assign("/#basket");
+    } catch {
+      setError("Browser storage is required to order again.");
+    }
+  }
   const [orders, setOrders] = useState(null);
   const [error, setError] = useState("");
   const [attempt, retry] = useState(0);
@@ -57,14 +77,11 @@ export default function OrderList() {
       try {
         ids = savedOrders(localStorage);
       } catch {
-        setError(
-          "Browser storage is unavailable. Use your private order link to view your order.",
-        );
-        return;
+        ids = [];
       }
       try {
         const rows = [];
-        for (let i = 0; i < ids.length; i += 50) {
+        for (let i = 0; i < Math.max(1, ids.length); i += 50) {
           const response = await fetch("/api/orders", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
@@ -76,7 +93,7 @@ export default function OrderList() {
         }
         if (controller.signal.aborted) return;
         setOrders(
-          rows.sort(
+          [...new Map(rows.map((row) => [row.id, row])).values()].sort(
             (a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at),
           ),
         );
@@ -123,6 +140,7 @@ export default function OrderList() {
           <Group title="Active orders" orders={orders.filter(active)} />
           <Group
             title="Past orders"
+            again={again}
             orders={orders.filter((o) => !active(o)).reverse()}
           />
         </>

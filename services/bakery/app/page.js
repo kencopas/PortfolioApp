@@ -1,3 +1,5 @@
+import { cookies } from "next/headers";
+import { current, enabled } from "./profiles.mjs";
 import { validCardToken } from "./cardOffer.mjs";
 import SiteHeader, { Logo } from "./SiteHeader";
 import { address, mapUrl, pickupPolicy } from "./location.mjs";
@@ -8,6 +10,7 @@ export const dynamic = "force-dynamic";
 export default async function Home({ searchParams }) {
   const token = (await searchParams).discount_token;
   const cardToken = validCardToken(token) ? token : null;
+  const user = enabled ? await current(await cookies()) : null;
   const config = await settings();
   const items = await catalog(config);
   return (
@@ -17,7 +20,9 @@ export default async function Home({ searchParams }) {
         <section className="hero" id="home" aria-labelledby="hero-title">
           <div className="hero-copy">
             <p className="eyebrow">Welcome to Velvet Paw Bakery</p>
-            {cardToken && <p className="eyebrow">Business card · 10% off your order</p>}
+            {cardToken && !enabled && (
+              <p className="eyebrow">Business card · 10% off your order</p>
+            )}
             <h1 id="hero-title">
               A little sweetness.
               <br />
@@ -51,6 +56,8 @@ export default async function Home({ searchParams }) {
         </div>
         <Menu
           cardToken={cardToken}
+          welcome={enabled ? user?.welcome || "verify" : "legacy"}
+          profileEmail={user?.email || ""}
           config={config}
           initialDay={dateKey(new Date())}
           items={items}
