@@ -1,0 +1,142 @@
+x-service: &service
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: local
+    options:
+      max-size: 10m
+      max-file: "3"
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  nginx:
+    ports: !override
+      - "${STAGE_BIND_IP:-100.106.47.103}:8081:80"
+      - "127.0.0.1:18082:81"
+  migrate:
+    depends_on:
+      postgres: {condition: service_healthy}
+  bakery-db:
+    <<: *service
+    image: postgres:16-alpine
+    networks: [bakery_private]
+    environment:
+      POSTGRES_DB: bakery
+      POSTGRES_USER: bakery_owner
+      POSTGRES_PASSWORD: ${BAKERY_DB_PASSWORD:?}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U bakery_owner -d bakery"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  bakery-migrate:
+    image: postgres:16-alpine
+    networks: [bakery_private]
+    depends_on:
+      bakery-db: {condition: service_healthy}
+    environment:
+      PGHOST: bakery-db
+      PGDATABASE: bakery
+      PGUSER: bakery_owner
+      PGPASSWORD: ${BAKERY_DB_PASSWORD:?}
+    volumes:
+      - ${HOME}/velvet-paw-stage/releases/${RELEASE:?}/db:/migrations:ro
+    command: ["sh", "/migrations/migrate.sh"]
+  bakery:
+    <<: *service
+    pull_policy: never
+    image: velvet-stage-web:${RELEASE:?}
+    depends_on:
+      bakery-migrate: {condition: service_completed_successfully}
+      bakery-db: {condition: service_healthy}
+    env_file: !reset []
+    networks: [bakery_private]
+    environment:
+      BAKERY_ORIGIN: ${BAKERY_ORIGIN:?}
+      DB_storefront: ${DB_storefront:?}
+      DB_payments: ${DB_payments:?}
+      STRIPE_TEST_SECRET_KEY: ${STRIPE_TEST_SECRET_KEY:?}
+      STRIPE_TEST_WEBHOOK_SECRET: ${STRIPE_TEST_WEBHOOK_SECRET:?}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:3000/').then(r=>{if(!r.ok)process.exit(1)})"]
+      interval: 30s
+      start_period: 15s
+      start_interval: 2s
+      timeout: 10s
+  kitchen:
+    <<: *service
+    pull_policy: never
+    networks: [bakery_private]
+    image: velvet-stage-ops:${RELEASE:?}
+    depends_on:
+      bakery-migrate: {condition: service_completed_successfully}
+      bakery-db: {condition: service_healthy}
+    command: ["node", "admin/server.mjs"]
+    ports: ["127.0.0.1:18083:8083"]
+    environment:
+      KITCHEN_ORIGIN: ${KITCHEN_ORIGIN:?}
+      STAFF_CODE: ${STAFF_CODE:?}
+      DB_operations: ${DB_operations:?}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?}
+    healthcheck:
+      test: ["CMD","node","-e","require('http').get({host:'127.0.0.1',port:8083,headers:{host:new URL(process.env.KITCHEN_ORIGIN).host}},r=>process.exit(r.statusCode===200?0:1))"]
+      interval: 30s
+      start_period: 15s
+      start_interval: 2s
+      timeout: 10s
+  worker:
+    <<: *service
+    pull_policy: never
+    networks: [bakery_private]
+    image: velvet-stage-ops:${RELEASE:?}
+    depends_on:
+      bakery-migrate: {condition: service_completed_successfully}
+      bakery-db: {condition: service_healthy}
+    environment:
+      DB_payments: ${DB_payments:?}
+      STRIPE_TEST_SECRET_KEY: ${STRIPE_TEST_SECRET_KEY:?}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:?}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:?}
+  sandbox-events:
+    networks: [bakery_private]
+    image: stripe/stripe-cli@sha256:06cd14c5758daa6f7b5155b911a8d7b6c0499d069fdad5f3a05a6e4d11779585
+    restart: unless-stopped
+    logging: {driver: none}
+    depends_on:
+      bakery: {condition: service_healthy}
+    environment:
+      STRIPE_API_KEY: ${STRIPE_TEST_SECRET_KEY:?}
+    command: ["listen","--events","checkout.session.completed,checkout.session.expired","--forward-to","http://bakery:3000/api/webhook"]
+  backup:
+    <<: *service
+    image: postgres:16-alpine
+    networks: [bakery_private]
+    depends_on:
+      bakery-db: {condition: service_healthy}
+    environment:
+      PGDATABASE: bakery
+      PGHOST: bakery-db
+      PGUSER: bakery_owner
+      PGPASSWORD: ${BAKERY_DB_PASSWORD:?}
+    volumes:
+      - backups:/backups
+    command:
+      - sh
+      - -ec
+      - |
+        umask 077
+        while true; do
+          pg_dump -Fc -f /backups/bakery.tmp
+          pg_restore --list /backups/bakery.tmp >/dev/null
+          mv /backups/bakery.tmp /backups/bakery-$$(date -u +%F).dump
+          find /backups -name 'bakery-*.dump' -mtime +13 -delete
+          sleep 86400
+        done
+volumes:
+  data:
+  backups:
+networks:
+  bakery_private:

@@ -37,6 +37,9 @@ services:
       - app_net_prod
 
   bakery:
+    env_file:
+      - path: ../env/.env.bakery.prod
+        required: false
     image: ${BAKERY_IMAGE:-ghcr.io/kencopas/portfolio-bakery}:${TAG}
     container_name: bakery-prod
     environment:

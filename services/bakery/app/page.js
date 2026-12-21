@@ -1,49 +1,39 @@
-const Logo = ({ className = "", decorative = false }) => (
-  <img className={className} src="/logo-circle.png" alt={decorative ? "" : "Velvet Paw Bakery cat and coffee cup logo"} width="1024" height="1024" />
-);
-
-export default function Home() {
+import { validCardToken } from "./cardOffer.mjs";
+import SiteHeader, { Logo } from "./SiteHeader";
+import { address, mapUrl, pickupPolicy } from "./location.mjs";
+import Menu from "./Menu";
+import { dateKey } from "./pricing.mjs";
+import { catalog, settings, simulate, stripe, live } from "./database.mjs";
+export const dynamic = "force-dynamic";
+export default async function Home({ searchParams }) {
+  const token = (await searchParams).discount_token;
+  const cardToken = validCardToken(token) ? token : null;
+  const config = await settings();
+  const items = await catalog(config);
   return (
     <>
-      <a className="skip-link" href="#main">
-        Skip to content
-      </a>
-      <header className="site-header">
-        <a
-          className="wordmark"
-          href="#home"
-          aria-label="Velvet Paw Bakery home"
-        >
-          <Logo decorative className="header-logo" />
-          <span>
-            Velvet Paw <small>Bakery</small>
-          </span>
-        </a>
-        <nav aria-label="Main navigation">
-          <a href="#home">Home</a>
-          <a href="#about">About</a>
-          <a href="#contact">
-            Contact <span aria-hidden="true">↗</span>
-          </a>
-        </nav>
-      </header>
+      <SiteHeader />
       <main id="main">
         <section className="hero" id="home" aria-labelledby="hero-title">
           <div className="hero-copy">
             <p className="eyebrow">Welcome to Velvet Paw Bakery</p>
+            {cardToken && <p className="eyebrow">Business card · 10% off your order</p>}
             <h1 id="hero-title">
               A little sweetness.
               <br />
               <em>A little everyday joy.</em>
             </h1>
             <p className="intro">
-              Homemade baked goods in Westchase, Florida. Find us under our
-              pop-up tent at local markets, or get in touch about local
-              delivery.
+              Homemade in Westchase, Florida. {pickupPolicy}
             </p>
-            <a className="button" href="#about">
-              Meet Velvet Paw <span aria-hidden="true">↗</span>
-            </a>
+            <div className="hero-actions">
+              <a className="button" href="#today">
+                Available today
+              </a>{" "}
+              <a className="plan" href="#plan">
+                Plan a pickup
+              </a>
+            </div>
           </div>
           <div className="hero-art">
             <Logo className="hero-logo" />
@@ -57,8 +47,17 @@ export default function Home() {
           <span>✳</span>
           <span>Westchase, Florida</span>
           <span>✳</span>
-          <span>Local delivery &amp; market pop-ups</span>
+          <span>Pickup by appointment</span>
         </div>
+        <Menu
+          cardToken={cardToken}
+          config={config}
+          initialDay={dateKey(new Date())}
+          items={items}
+          mode={
+            live ? "live" : simulate ? "demo" : stripe ? "stripe" : "offline"
+          }
+        />
         <section
           className="about section"
           id="about"
@@ -83,18 +82,10 @@ export default function Home() {
               familiar face in our logo.
             </p>
             <p>
-              We deliver locally and sell at markets from our pop-up tent.
-              Follow us on Instagram and TikTok for updates, or contact Ken to
-              ask about delivery and where to find us next.
+              Choose a pickup window when you order. We’ll share arrival
+              instructions on your order page. If you need a different
+              arrangement, please contact Taylor before ordering.
             </p>
-            <div className="small-note">
-              <span aria-hidden="true">✳</span>
-              <p>
-                Our menu is still in the making.
-                <br />
-                Watch this space for what’s next.
-              </p>
-            </div>
           </div>
         </section>
         <section
@@ -109,27 +100,24 @@ export default function Home() {
               <br />
               <em>in touch.</em>
             </h2>
-            <p>
-              Questions about our baked goods, local delivery, or market
-              appearances? Ken is your person.
-            </p>
+            <p>Questions about your order or pickup? Call or email Taylor.</p>
           </div>
           <div className="contact-card">
             <span className="contact-label">Contact Velvet Paw Bakery</span>
-            <h3>Ken Copas</h3>
+            <h3>Taylor Driver</h3>
             <dl className="contact-details">
               <div>
                 <dt>Email</dt>
                 <dd>
-                  <a href="mailto:ken@velvetpawbakery.com">
-                    ken@velvetpawbakery.com
+                  <a href="mailto:tay@velvetpawbakery.com">
+                    tay@velvetpawbakery.com
                   </a>
                 </dd>
               </div>
               <div>
                 <dt>Phone</dt>
                 <dd>
-                  <a href="tel:+18134003760">(813) 400-3760</a>
+                  <a href="tel:+17276677911">(727) 667-7911</a>
                 </dd>
               </div>
               <div>
@@ -137,12 +125,12 @@ export default function Home() {
                 <dd>Westchase, Florida</dd>
               </div>
               <div>
-                <dt>Business address</dt>
+                <dt>Pickup address</dt>
                 <dd>
                   <address>
-                    12120 Sugarloaf Key St
-                    <br />
-                    Tampa, FL 33626
+                    <a href={mapUrl} target="_blank" rel="noreferrer">
+                      {address} ↗
+                    </a>
                   </address>
                 </dd>
               </div>

@@ -1,0 +1,18 @@
+name: velvet-paw-dev
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: bakery
+      POSTGRES_USER: bakery_owner
+      POSTGRES_PASSWORD: ${BAKERY_DB_PASSWORD:?Set a local bakery database password}
+    volumes:
+      - data:/var/lib/postgresql/data
+      - .:/migrations:ro
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "bakery_owner", "-d", "bakery"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+volumes:
+  data:

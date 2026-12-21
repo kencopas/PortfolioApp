@@ -5,11 +5,17 @@
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
     "build": "next build",
-    "start": "next start --hostname 0.0.0.0"
+    "start": "next start --hostname 0.0.0.0",
+    "kitchen": "node admin/server.mjs",
+    "worker": "node reconcile.mjs",
+    "test": "node --test checkout.test.mjs && DB_payments=postgres://localhost/unused STRIPE_SECRET_KEY=sk_test_fixture STRIPE_WEBHOOK_SECRET=whsec_fixture node --experimental-default-type=module --test webhook.test.mjs"
   },
   "dependencies": {
     "next": "16.3.5",
+    "pg": "^8.23.1",
     "react": "19.2.3",
-    "react-dom": "19.2.3"
+    "react-dom": "19.2.3",
+    "stripe": "^23.4.0",
+    "web-push": "^4.0.0"
   }
 }

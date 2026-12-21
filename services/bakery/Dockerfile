@@ -1,8 +1,18 @@
-FROM node:22-bookworm-slim AS builder
+FROM node:22-bookworm-slim AS dependencies
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY package.json package-lock.json ./
 RUN npm ci
+FROM dependencies AS operations
+ENV NODE_ENV=production
+COPY --chown=node:node admin ./admin
+COPY --chown=node:node public ./public
+COPY --chown=node:node app/*.mjs ./app/
+COPY --chown=node:node reconcile.mjs push.mjs ./
+USER node
+CMD ["node", "reconcile.mjs"]
+
+FROM dependencies AS builder
 COPY . .
 RUN npm run build
 

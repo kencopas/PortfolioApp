@@ -1,0 +1,70 @@
+.receipt {
+  max-width: 570px;
+  margin: auto;
+  padding: clamp(24px, 6vh, 70px) 20px;
+  text-align: center;
+  font:
+    16px/1.55 system-ui,
+    sans-serif;
+}
+.receipt img {
+  margin: 0 auto 18px;
+}
+.receipt .eyebrow {
+  margin-bottom: 12px;
+}
+.receipt h1 {
+  font:
+    normal clamp(33px, 7vw, 48px) / 1.1 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+}
+.receipt p {
+  color: var(--muted);
+}
+.receipt section {
+  background: #fffefa;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: clamp(16px, 5vw, 28px);
+  margin: 26px 0;
+  text-align: left;
+}
+.receipt-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding-block: 6px;
+}
+.receipt-row span:last-child {
+  color: #275846;
+  white-space: nowrap;
+}
+.receipt-total {
+  border-top: 1px solid var(--line);
+  padding-top: 16px;
+  margin-top: 12px;
+  font-size: 18px;
+}
+.receipt .button,
+.receipt .contact-baker {
+  display: block;
+  border-radius: 12px;
+  padding: 14px;
+  font: 600 16px system-ui;
+  margin-top: 10px;
+}
+.receipt .contact-baker {
+  background: #f2e6d9;
+  color: var(--rose);
+}
+.receipt button.button, .receipt order-alerts .button { width:100%; cursor:pointer; }
+.receipt section p { overflow-wrap:anywhere; }
+.arrival { scroll-margin-top:16px; }
+.receipt .arrival h2 {font:normal 29px/1.2 Georgia; margin:0;}
+.arrival ol { padding-left:22px; }
+.arrival li { margin:10px 0; padding-left:4px; }
+.arrival li::marker {color:var(--rose);font-weight:bold}
+.arrival .checked-in {background:#edf2e8;color:#24503b;padding:14px;border-radius:12px;font-weight:600;}
+.arrival a.contact-baker { text-align:center; }
+.arrival [role=alert] {color:#982e31}

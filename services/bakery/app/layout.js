@@ -1,7 +1,8 @@
 import "./globals.css";
+import {street} from "./location.mjs";
 
 const siteUrl = "https://velvetpawbakery.com";
-const description = "Homemade baked goods by Taylor Driver in Westchase, Florida. Local delivery and market pop-ups, with Tea the cat as our mascot.";
+const description = "Homemade baked goods by Taylor Driver in Westchase, Florida. Order for pickup in Tampa. Contact Taylor in advance for other arrangements.";
 const logo = {
   "@type": "ImageObject",
   url: `${siteUrl}/logo-circle.png`,
@@ -25,12 +26,12 @@ const websiteJsonLd = {
       url: siteUrl,
       logo,
       description,
-      email: "ken@velvetpawbakery.com",
-      telephone: "+18134003760",
+      email: "tay@velvetpawbakery.com",
+      telephone: "+17276677911",
       areaServed: "Westchase, Florida",
       address: {
         "@type": "PostalAddress",
-        streetAddress: "12120 Sugarloaf Key St",
+        streetAddress: street,
         addressLocality: "Tampa",
         addressRegion: "FL",
         postalCode: "33626",
@@ -42,16 +43,17 @@ const websiteJsonLd = {
       ],
       contactPoint: {
         "@type": "ContactPoint",
-        name: "Ken Copas",
+        name: "Taylor Driver",
         contactType: "Customer inquiries",
-        email: "ken@velvetpawbakery.com",
-        telephone: "+18134003760",
+        email: "tay@velvetpawbakery.com",
+        telephone: "+17276677911",
       },
     },
   ],
 };
 
 export const metadata = {
+  manifest: "/manifest.webmanifest",
   metadataBase: new URL(siteUrl),
   title: "Velvet Paw Bakery",
   description,

@@ -40,6 +40,9 @@ services:
     restart: unless-stopped
 
   bakery:
+    env_file:
+      - path: ../env/.env.bakery.stage
+        required: false
     image: ${BAKERY_IMAGE:-ghcr.io/kencopas/portfolio-bakery}:${TAG}
     container_name: bakery-stage
     environment:

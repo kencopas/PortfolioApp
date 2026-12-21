@@ -65,6 +65,9 @@ services:
     command: sh -c "npm ci && npm run dev"
 
   bakery:
+    env_file:
+      - path: ../env/.env.bakery.dev
+        required: false
     build:
       context: ../../services/bakery
     ports:
