@@ -57,11 +57,16 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
     };
   }, []);
   const router = useRouter();
+  const discountDialog = useRef(null);
   const [offer, setOffer] = useState(cardToken);
   useEffect(() => {
     const key = "vp-card-offer";
-    if (cardToken) sessionStorage.setItem(key, cardToken);
-    setOffer(cardToken || sessionStorage.getItem(key));
+    const saved = sessionStorage.getItem(key);
+    if (cardToken && cardToken !== saved) {
+      sessionStorage.setItem(key, cardToken);
+      discountDialog.current.showModal();
+    }
+    setOffer(cardToken || saved);
   }, [cardToken]);
   const [cat, category] = useState(""),
     [day, filterDay] = useState(""),
@@ -214,6 +219,7 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
       if (
         !tip.pending.current &&
         !tip.dialog.current?.open &&
+        !discountDialog.current?.open &&
         !query.has("order") &&
         sessionStorage.getItem(methodKey) === null
       )
@@ -268,6 +274,23 @@ export default function Menu({ cardToken, items, config, mode, initialDay }) {
   const total = subtotal - discount;
   return (
     <section id="menu" className="shop section">
+      {cardToken && (
+        <dialog
+          ref={discountDialog}
+          className="pickup-dialog install-tip"
+          aria-labelledby="discount-title"
+          aria-describedby="discount-details"
+        >
+          <img src="/apple-touch-icon.png" width="64" height="64" alt="" />
+          <h3 id="discount-title">Your 10% discount is applied!</h3>
+          <p id="discount-details">
+            Thanks for scanning our card. You’ll see your savings in your basket.
+          </p>
+          <form method="dialog">
+            <button className="button">Got it</button>
+          </form>
+        </dialog>
+      )}
       {items && <InstallTip tip={tip} />}
       {items && (
         <dialog
